@@ -2,12 +2,12 @@
 
 > ⚠️ **Educational project.** This report documents a black-box penetration test carried out in a controlled training environment (Networkwalks, Week 4 Pentest Project) against a fictional target, with written client authorisation covering every technique described. None of the techniques in this repo should ever be used against a system without explicit written permission from its owner.
 
-**Client:** Mediroza General Hospital
-**Prepared by:** Networkwalks (Week 4 Pentest Project)
-**Target:** https://medirozahospital.com
-**Engagement type:** Black-box Pentest
-**Duration:** 5 days
-**Authorisation:** Written authorisation granted by the client for all testing described in this report
+**Client:** Mediroza General Hospital  
+**Prepared by:** Networkwalks (Week 4 Pentest Project)  
+**Target:** https://medirozahospital.com  
+**Engagement type:** Black-box Pentest  
+**Duration:** 5 days  
+**Authorisation:** Written authorisation granted by the client for all testing described in this report  
 **Classification:** CONFIDENTIAL – for the client's authorised recipients only
 
 ---
@@ -88,16 +88,16 @@ Testing followed a standard black-box web application methodology:
 
 ### Finding 1 – Unrestricted Access to Multiple Patients' Confidential Reports via Patient Portal
 
-**Affected asset:** `medirozahospital.com/patient/portal.php` ("My Reports")
+**Affected asset:** `medirozahospital.com/patient/portal.php` ("My Reports")  
 **Category:** Broken access control
 
 **Description:** The patient portal's "My Reports" page returned confidential pathology lab reports for **three different patients** (S. Dlamini, P. Reddy, E. Thompson) from a single portal session, with download links offered directly on the page. A patient portal should scope a user's session to that patient's own records only; here, reports belonging to unrelated patients were retrievable from the same page.
 
 **Proof of exploitation:**
 
-- Screenshot 1 (`Screenshot_2026-12-01_160821.png`): the "My Reports" page at `medirozahospital.com/patient/portal.php`, listing three downloadable, password-marked PDF reports for Dlamini (Lab Ref LR-2024-1187), Reddy (LR-2024-1192) and Thompson (LR-2024-1205).
+- Screenshot 1 (`01-patient-portal.png`): the "My Reports" page at `medirozahospital.com/patient/portal.php`, listing three downloadable, password-marked PDF reports for Dlamini (Lab Ref LR-2024-1187), Reddy (LR-2024-1192) and Thompson (LR-2024-1205).
 
-![Screenshot 1 – My Reports page listing 3 patients' PDF downloads](./screenshots/Screenshot_2026-12-01_160821.png)
+![Screenshot 1 – My Reports page listing 3 patients' PDF downloads](./screenshots/01-patient-portal.png)
 
 **Impact:** Any party who can reach this page can obtain pathology reports belonging to patients other than themselves, a direct breach of patient confidentiality.
 
@@ -105,18 +105,18 @@ Testing followed a standard black-box web application methodology:
 
 ### Finding 2 – PDF Reports Readable Without a Password Despite Being Marked "Password Protected"
 
-**Affected asset:** The three downloaded PDF reports
+**Affected asset:** The three downloaded PDF reports  
 **Category:** Cryptographic failure / security misconfiguration
 
 **Description:** Although the portal advertised the reports as password-protected ("PDF (encrypted)"), each PDF opened and displayed its full confidential content in a standard PDF viewer **without any password being entered**. This indicates the files were protected only by an owner/permissions password (restricting printing or editing) and not by a user/open password that would actually prevent viewing — the protection advertised to patients did not function as described.
 
 **Proof of exploitation:**
 
-- Screenshots 2–4 (`Screenshot_2026-12-01_163004.png`, `163126.png`, `164042.png`): each of the three PDFs (`patient_report_1.pdf`, `patient_report_2.pdf`, `patient_report_3.pdf`, each tab-labelled "SECURED") open and fully readable in a PDF editor, with no password prompt, showing full patient name, date of birth, referring doctor and lab results for Dlamini, Reddy and Thompson respectively.
+- Screenshots 2–4 (`02-pdf-report-1.png`, `03-pdf-report-2.png`, `04-pdf-report-3.png`): each of the three PDFs (`patient_report_1.pdf`, `patient_report_2.pdf`, `patient_report_3.pdf`, each tab-labelled "SECURED") open and fully readable in a PDF editor, with no password prompt, showing full patient name, date of birth, referring doctor and lab results for Dlamini, Reddy and Thompson respectively.
 
 | Screenshot 2 (`patient_report_1.pdf`) | Screenshot 3 (`patient_report_2.pdf`) | Screenshot 4 (`patient_report_3.pdf`) |
 |---|---|---|
-| ![Screenshot 2](./screenshots/Screenshot_2026-12-01_163004.png) | ![Screenshot 3](./screenshots/Screenshot_2026-12-01_163126.png) | ![Screenshot 4](./screenshots/Screenshot_2026-12-01_164042.png) |
+| ![Screenshot 2](./screenshots/02-pdf-report-1.png) | ![Screenshot 3](./screenshots/03-pdf-report-2.png) | ![Screenshot 4](./screenshots/04-pdf-report-3.png) |
 
 **Impact:** The stated protection gave patients a false sense of confidentiality; the reports were in fact readable by anyone who obtained the file, with no password barrier at all.
 
@@ -124,14 +124,14 @@ Testing followed a standard black-box web application methodology:
 
 ### Finding 3 – Weak Owner Passwords on PDF Files, Trivially Recovered
 
-**Affected asset:** The three downloaded PDF reports
+**Affected asset:** The three downloaded PDF reports  
 **Category:** Weak credential / cryptographic strength
 
 **Description:** Although the files could be viewed without a password (Finding 2), each file still carried an owner password restricting operations such as editing. Testers used the Networkwalks Hash Extractor to pull the crackable password hash out of each PDF's encryption dictionary, then ran a password-cracking tool against those hashes (corroborated by direct `qpdf --password` guesses, below) to recover all three owner passwords in seconds, confirming poor password hygiene in how the files were protected at the point of creation.
 
 **Proof of exploitation:**
 
-- Screenshot 5 (`Screenshot_2026-12-01_165648.png`): `qpdf --password=... --decrypt` run against all three files from a Kali Linux terminal, recovering:
+- Screenshot 5 (`05-qpdf-password-recovery.png`): `qpdf --password=... --decrypt` run against all three files from a Kali Linux terminal, recovering:
 
 | File | Recovered password |
 |---|---|
@@ -139,17 +139,17 @@ Testing followed a standard black-box web application methodology:
 | `patient_report_2.pdf` | `password` |
 | `patient_report_3.pdf` | `!@#$%^&` |
 
-![Screenshot 5 – qpdf recovering the three owner passwords](./screenshots/Screenshot_2026-12-01_165648.png)
+![Screenshot 5 – qpdf recovering the three owner passwords](./screenshots/05-qpdf-password-recovery.png)
 
-- Screenshot 6 (`Screenshot_2026-12-01_165702.png`): the resulting decrypted files (`report_1_open.pdf`, `report_2_open.pdf`, `report_3_open.pdf`) saved to disk.
+- Screenshot 6 (`06-decrypted-files.png`): the resulting decrypted files (`report_1_open.pdf`, `report_2_open.pdf`, `report_3_open.pdf`) saved to disk.
 
-![Screenshot 6 – decrypted files saved to disk](./screenshots/Screenshot_2026-12-01_165702.png)
+![Screenshot 6 – decrypted files saved to disk](./screenshots/06-decrypted-files.png)
 
-- Screenshots 7–9 (`165816.png`, `165836.png`, `165849.png`): each decrypted file opened and confirmed to show the full pathology report for Thompson, Reddy and Dlamini respectively — Haemoglobin, White Cell Count, lipid profile and related results all legible.
+- Screenshots 7–9 (`07-thompson-report.png`, `08-reddy-report.png`, `09-dlamini-report.png`): each decrypted file opened and confirmed to show the full pathology report for Thompson, Reddy and Dlamini respectively — Haemoglobin, White Cell Count, lipid profile and related results all legible.
 
 | Screenshot 7 (Thompson) | Screenshot 8 (Reddy) | Screenshot 9 (Dlamini) |
 |---|---|---|
-| ![Screenshot 7](./screenshots/Screenshot_2026-12-01_165816.png) | ![Screenshot 8](./screenshots/Screenshot_2026-12-01_165836.png) | ![Screenshot 9](./screenshots/Screenshot_2026-12-01_165849.png) |
+| ![Screenshot 7](./screenshots/07-thompson-report.png) | ![Screenshot 8](./screenshots/08-reddy-report.png) | ![Screenshot 9](./screenshots/09-dlamini-report.png) |
 
 **Impact:** All three of the hospital's top-level/owner passwords used exactly the kind of values (`123456`, `password`, a short special-character string) that any basic password-cracking attempt defeats in seconds, demonstrating no meaningful protection was actually in place.
 
@@ -157,20 +157,20 @@ Testing followed a standard black-box web application methodology:
 
 ### Finding 4 – Embedded Document Metadata Discloses an Undeleted Database Backup Location
 
-**Affected asset:** `patient_report_3.pdf` (decrypted copy, `report_3_open.pdf`) and the backup it points to
+**Affected asset:** `patient_report_3.pdf` (decrypted copy, `report_3_open.pdf`) and the backup it points to  
 **Category:** Sensitive information disclosure (metadata) → leads to Critical exposure
 
 **Description:** Metadata extraction on the three decrypted PDFs showed that two carried standard system-generated metadata (Author "Mediroza Diagnostics Lab", Creator "Mediroza CMS 1.4.2"), but the third (`report_3_open.pdf`, Thompson's report) carried an **Author field of "j.malik"** — matching the hospital's IT Systems Administrator, Jameel Malik — together with a **Comments field reading: "DB backup moved to /old before site migration, do not delete."** This internal note, left in the file by mistake, directly disclosed the existence and approximate location of a database backup that should never have reached a patient-facing document.
 
 **Proof of exploitation:**
 
-- Screenshot 10 (`Screenshot_2026-12-01_172035.png`): `exiftool report_1_open.pdf` showing Author "Mediroza Diagnostics Lab", Creator "Mediroza CMS 1.4.2", Subject "Full Blood Count".
-- Screenshot 11 (`Screenshot_2026-12-01_172110.png`): `exiftool report_2_open.pdf` showing the same standard authoring pattern, Subject "Lipid Profile".
-- Screenshot 12 (`Screenshot_2026-12-01_172244.png`): `exiftool report_3_open.pdf` showing **Author: j.malik** and **Comments: "DB backup moved to /old before site migration, do not delete."**
+- Screenshot 10 (`10-report-1-metadata.png`): `exiftool report_1_open.pdf` showing Author "Mediroza Diagnostics Lab", Creator "Mediroza CMS 1.4.2", Subject "Full Blood Count".
+- Screenshot 11 (`11-report-2-metadata.png`): `exiftool report_2_open.pdf` showing the same standard authoring pattern, Subject "Lipid Profile".
+- Screenshot 12 (`12-report-3-metadata.png`): `exiftool report_3_open.pdf` showing **Author: j.malik** and **Comments: "DB backup moved to /old before site migration, do not delete."**
 
 | Screenshot 10 (`report_1_open.pdf`) | Screenshot 11 (`report_2_open.pdf`) | Screenshot 12 (`report_3_open.pdf` — the pivot) |
 |---|---|---|
-| ![Screenshot 10](./screenshots/Screenshot_2026-12-01_172035.png) | ![Screenshot 11](./screenshots/Screenshot_2026-12-01_172110.png) | ![Screenshot 12](./screenshots/Screenshot_2026-12-01_172244.png) |
+| ![Screenshot 10](./screenshots/10-report-1-metadata.png) | ![Screenshot 11](./screenshots/11-report-2-metadata.png) | ![Screenshot 12](./screenshots/12-report-3-metadata.png) |
 
 **Impact:** This single metadata leak was the pivot point of the entire engagement: it directly led testers to the exposed database backup documented in Finding 5.
 
@@ -178,7 +178,7 @@ Testing followed a standard black-box web application methodology:
 
 ### Finding 5 – Critical Exposure of the Full HR and Shareholder Database Backup
 
-**Affected asset:** `mediroza_db_backup_2019.sql` (database `mediroza_hr`, hosted per the internal note in an `/old` directory)
+**Affected asset:** `mediroza_db_backup_2019.sql` (database `mediroza_hr`, hosted per the internal note in an `/old` directory)  
 **Category:** Sensitive data exposure / security misconfiguration
 
 **Description:** Following the metadata lead in Finding 4, testers retrieved the referenced backup file. It is a full SQL dump, generated by the Mediroza CMS 1.4.2 backup module on 2019-08-27, of the `mediroza_hr` database, containing two tables in plain text:
@@ -262,18 +262,18 @@ Because the exposed data includes national ID numbers, salaries and patient heal
 
 | # | File | Description |
 |---|---|---|
-| 1 | `Screenshot_2026-12-01_160821.png` | Patient portal "My Reports" page listing 3 encrypted PDF downloads |
-| 2 | `Screenshot_2026-12-01_163004.png` | `patient_report_1.pdf` open, full content visible with no password entered |
-| 3 | `Screenshot_2026-12-01_163126.png` | `patient_report_2.pdf` open, full content visible with no password entered |
-| 4 | `Screenshot_2026-12-01_164042.png` | `patient_report_3.pdf` open, full content visible with no password entered |
-| 5 | `Screenshot_2026-12-01_165648.png` | `qpdf` recovering owner passwords for all three PDFs |
-| 6 | `Screenshot_2026-12-01_165702.png` | Decrypted output files (`report_1/2/3_open.pdf`) saved |
-| 7 | `Screenshot_2026-12-01_165816.png` | Decrypted `report_3_open.pdf` content (Thompson) |
-| 8 | `Screenshot_2026-12-01_165836.png` | Decrypted `report_2_open.pdf` content (Reddy) |
-| 9 | `Screenshot_2026-12-01_165849.png` | Decrypted `report_1_open.pdf` content (Dlamini) |
-| 10 | `Screenshot_2026-12-01_172035.png` | `exiftool` metadata for `report_1_open.pdf` |
-| 11 | `Screenshot_2026-12-01_172110.png` | `exiftool` metadata for `report_2_open.pdf` |
-| 12 | `Screenshot_2026-12-01_172244.png` | `exiftool` metadata for `report_3_open.pdf` — reveals the `/old` backup comment |
+| 1 | `01-patient-portal.png` | Patient portal "My Reports" page listing 3 encrypted PDF downloads |
+| 2 | `02-pdf-report-1.png` | `patient_report_1.pdf` open, full content visible with no password entered |
+| 3 | `03-pdf-report-2.png` | `patient_report_2.pdf` open, full content visible with no password entered |
+| 4 | `04-pdf-report-3.png` | `patient_report_3.pdf` open, full content visible with no password entered |
+| 5 | `05-qpdf-password-recovery.png` | `qpdf` recovering owner passwords for all three PDFs |
+| 6 | `06-decrypted-files.png` | Decrypted output files (`report_1/2/3_open.pdf`) saved |
+| 7 | `07-thompson-report.png` | Decrypted `report_3_open.pdf` content (Thompson) |
+| 8 | `08-reddy-report.png` | Decrypted `report_2_open.pdf` content (Reddy) |
+| 9 | `09-dlamini-report.png` | Decrypted `report_1_open.pdf` content (Dlamini) |
+| 10 | `10-report-1-metadata.png` | `exiftool` metadata for `report_1_open.pdf` |
+| 11 | `11-report-2-metadata.png` | `exiftool` metadata for `report_2_open.pdf` |
+| 12 | `12-report-3-metadata.png` | `exiftool` metadata for `report_3_open.pdf` — reveals the `/old` backup comment |
 
 > **Note:** Personal data (full national IDs, salaries, patient details) should be redacted from any copy of this report shared outside the authorised recipient list, and screenshots/evidence files should **not** be committed to a public repository.
 
