@@ -97,6 +97,8 @@ Testing followed a standard black-box web application methodology:
 
 - Screenshot 1 (`Screenshot_2026-12-01_160821.png`): the "My Reports" page at `medirozahospital.com/patient/portal.php`, listing three downloadable, password-marked PDF reports for Dlamini (Lab Ref LR-2024-1187), Reddy (LR-2024-1192) and Thompson (LR-2024-1205).
 
+![Screenshot 1 – My Reports page listing 3 patients' PDF downloads](./screenshots/Screenshot_2026-12-01_160821.png)
+
 **Impact:** Any party who can reach this page can obtain pathology reports belonging to patients other than themselves, a direct breach of patient confidentiality.
 
 ---
@@ -111,6 +113,10 @@ Testing followed a standard black-box web application methodology:
 **Proof of exploitation:**
 
 - Screenshots 2–4 (`Screenshot_2026-12-01_163004.png`, `163126.png`, `164042.png`): each of the three PDFs (`patient_report_1.pdf`, `patient_report_2.pdf`, `patient_report_3.pdf`, each tab-labelled "SECURED") open and fully readable in a PDF editor, with no password prompt, showing full patient name, date of birth, referring doctor and lab results for Dlamini, Reddy and Thompson respectively.
+
+| Screenshot 2 (`patient_report_1.pdf`) | Screenshot 3 (`patient_report_2.pdf`) | Screenshot 4 (`patient_report_3.pdf`) |
+|---|---|---|
+| ![Screenshot 2](./screenshots/Screenshot_2026-12-01_163004.png) | ![Screenshot 3](./screenshots/Screenshot_2026-12-01_163126.png) | ![Screenshot 4](./screenshots/Screenshot_2026-12-01_164042.png) |
 
 **Impact:** The stated protection gave patients a false sense of confidentiality; the reports were in fact readable by anyone who obtained the file, with no password barrier at all.
 
@@ -133,8 +139,17 @@ Testing followed a standard black-box web application methodology:
 | `patient_report_2.pdf` | `password` |
 | `patient_report_3.pdf` | `!@#$%^&` |
 
+![Screenshot 5 – qpdf recovering the three owner passwords](./screenshots/Screenshot_2026-12-01_165648.png)
+
 - Screenshot 6 (`Screenshot_2026-12-01_165702.png`): the resulting decrypted files (`report_1_open.pdf`, `report_2_open.pdf`, `report_3_open.pdf`) saved to disk.
+
+![Screenshot 6 – decrypted files saved to disk](./screenshots/Screenshot_2026-12-01_165702.png)
+
 - Screenshots 7–9 (`165816.png`, `165836.png`, `165849.png`): each decrypted file opened and confirmed to show the full pathology report for Thompson, Reddy and Dlamini respectively — Haemoglobin, White Cell Count, lipid profile and related results all legible.
+
+| Screenshot 7 (Thompson) | Screenshot 8 (Reddy) | Screenshot 9 (Dlamini) |
+|---|---|---|
+| ![Screenshot 7](./screenshots/Screenshot_2026-12-01_165816.png) | ![Screenshot 8](./screenshots/Screenshot_2026-12-01_165836.png) | ![Screenshot 9](./screenshots/Screenshot_2026-12-01_165849.png) |
 
 **Impact:** All three of the hospital's top-level/owner passwords used exactly the kind of values (`123456`, `password`, a short special-character string) that any basic password-cracking attempt defeats in seconds, demonstrating no meaningful protection was actually in place.
 
@@ -152,6 +167,10 @@ Testing followed a standard black-box web application methodology:
 - Screenshot 10 (`Screenshot_2026-12-01_172035.png`): `exiftool report_1_open.pdf` showing Author "Mediroza Diagnostics Lab", Creator "Mediroza CMS 1.4.2", Subject "Full Blood Count".
 - Screenshot 11 (`Screenshot_2026-12-01_172110.png`): `exiftool report_2_open.pdf` showing the same standard authoring pattern, Subject "Lipid Profile".
 - Screenshot 12 (`Screenshot_2026-12-01_172244.png`): `exiftool report_3_open.pdf` showing **Author: j.malik** and **Comments: "DB backup moved to /old before site migration, do not delete."**
+
+| Screenshot 10 (`report_1_open.pdf`) | Screenshot 11 (`report_2_open.pdf`) | Screenshot 12 (`report_3_open.pdf` — the pivot) |
+|---|---|---|
+| ![Screenshot 10](./screenshots/Screenshot_2026-12-01_172035.png) | ![Screenshot 11](./screenshots/Screenshot_2026-12-01_172110.png) | ![Screenshot 12](./screenshots/Screenshot_2026-12-01_172244.png) |
 
 **Impact:** This single metadata leak was the pivot point of the entire engagement: it directly led testers to the exposed database backup documented in Finding 5.
 
