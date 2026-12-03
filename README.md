@@ -1,288 +1,211 @@
 # Mediroza General Hospital – Penetration Test Report
 
-> ⚠️ **Educational project.** This report documents a black-box penetration test carried out in a controlled training environment (Networkwalks, Week 4 Pentest Project) against a fictional target, with written client authorisation covering every technique described. None of the techniques in this repo should ever be used against a system without explicit written permission from its owner.
+> **Educational Project:** This repository documents a controlled, authorised penetration-testing exercise completed as part of the Networkwalks Week 4 Pentest Project. Sensitive information has been removed or redacted for public sharing. Security testing must only be performed on systems for which explicit written permission has been granted.
 
-**Client:** Mediroza General Hospital  
-**Prepared by:** Networkwalks (Week 4 Pentest Project)  
-**Target:** https://medirozahospital.com  
-**Engagement type:** Black-box Pentest  
-**Duration:** 5 days  
-**Authorisation:** Written authorisation granted by the client for all testing described in this report  
-**Classification:** CONFIDENTIAL – for the client's authorised recipients only
+## Project Overview
 
----
-
-## Table of Contents
-
-1. [Executive Summary](#01-executive-summary)
-2. [Scope and Methodology](#02-scope-and-methodology)
-3. [Findings and Proof of Exploitation](#03-findings-and-proof-of-exploitation)
-4. [Risk Rating](#04-risk-rating)
-5. [Recommendations and Remediation](#05-recommendations-and-remediation)
-6. [Appendix A – Evidence Index](#appendix-a--evidence-index)
-7. [Appendix B – Document Control](#appendix-b--document-control)
-
----
-
-## 01. Executive Summary
-
-Networkwalks was engaged to carry out a black-box penetration test of Mediroza General Hospital's web infrastructure at **https://medirozahospital.com**, with written client authorisation. The engagement progressed through four milestones: gaining access to the patient portal, defeating the protection on the files retrieved, pivoting from those files to a critical server-side exposure, and reporting.
-
-Testing found that the patient portal (`/patient/portal.php`) exposed three patients' confidential pathology reports as password-"protected" PDF downloads. The PDFs' protection was weak on two counts: the files could be fully viewed in a standard PDF reader without any password at all, and the owner-level password that did exist was crackable in seconds using common weak-password guesses (`123456`, `password`, `!@#$%^&`). Metadata embedded in one of the three recovered PDFs contained an internal comment from an IT staff member, left over from a prior site migration, revealing that a database backup had been moved to an `/old` directory rather than deleted. That backup was subsequently retrieved and found to contain the hospital's **entire staff payroll** (30 employees, including national ID numbers and monthly salaries) and its **complete shareholder register** (10 shareholders) in plain text.
-
-**Overall risk to the client: CRITICAL.** A chain starting from a single weakly-protected patient portal led to full disclosure of patient health data, staff personal and financial data, and the hospital's ownership structure.
-
-| Severity | Count |
+| Item | Details |
 |---|---|
-| Critical | 2 |
-| High | 2 |
-| Medium | 1 |
-| Low | 1 |
+| Project | Networkwalks – Week 4 Pentest Project |
+| Assessment Type | Black-box Web Application Penetration Test |
+| Target | Authorised training target (details redacted) |
+| Duration | 5 Days |
+| Report Classification | Public Educational Summary |
 
----
+## Executive Summary
 
-## 02. Scope and Methodology
+The assessment examined a simulated healthcare web application and identified weaknesses affecting patient-record access, document protection, document metadata, and database backup security.
 
-### 2.1 Scope
+The exercise demonstrated how multiple security weaknesses can combine to create a serious confidentiality risk. Target-specific paths, credentials, personal identifiers, patient information, and confidential business data have intentionally been omitted from this public version.
 
-| Item | Detail |
-|---|---|
-| Target | https://medirozahospital.com |
-| In scope | The target domain and its web infrastructure |
-| Out of scope | Social engineering, denial of service, testing outside the agreed domain |
-| Testing type | Black-box |
-| Authorisation | Client provided written authorisation to conduct security testing on their web infrastructure |
+**Overall Risk in the Training Scenario: CRITICAL**
 
-### 2.2 Methodology
+## Scope and Methodology
 
-Testing followed a standard black-box web application methodology:
+### Scope
 
-1. Reconnaissance of the target site and its patient-facing portal
-2. Identification of the "My Reports" download feature and the files it exposed
-3. Analysis of the PDF files' protection mechanism
-4. Password recovery against each file's encryption
-5. Metadata and content analysis of the recovered files
-6. Follow-up retrieval of a server-side resource identified through that analysis
-7. Risk analysis and reporting
+- Authorised training web application.
+- Patient-facing report-download functionality.
+- PDF document security and metadata.
+- Security implications of an exposed database backup.
 
-### 2.3 Tools Used
+### Out of Scope
+
+- Social engineering.
+- Denial-of-service testing.
+- Testing systems outside the agreed scope of authorisation.
+
+### Methodology
+
+The assessment followed a black-box web application testing workflow:
+
+1. Reconnaissance of the authorised training application.
+2. Review of the patient-facing portal and report-download functionality.
+3. Assessment of downloaded PDF protection.
+4. Review of document metadata for unintended information disclosure.
+5. Evaluation of the security impact of the exposed backup scenario.
+6. Risk assessment and preparation of remediation recommendations.
+
+## Tools Used
 
 | Tool | Purpose |
 |---|---|
-| Web browser (Firefox, Kali Linux) | Portal navigation and file retrieval |
-| `qpdf` | Removing/cracking PDF password protection (`--password` / `--decrypt`) |
-| Networkwalks Hash Extractor (course-provided tool) | Extracting the crackable password hash from each PDF's encryption dictionary |
-| Password-cracking tool | Cracking the extracted hashes to recover the three PDFs' owner passwords |
-| `exiftool` | Extracting document metadata (author, creator, comments, subject) from the recovered PDFs |
-| PDF reader/editor | Visual inspection of recovered report contents |
+| Firefox (Kali Linux) | Application navigation and evidence review |
+| `qpdf` | Assessment of PDF encryption and document protection |
+| Networkwalks Hash Extractor | Course-provided PDF hash-analysis exercise |
+| Password-Auditing Tool | Evaluation of weak document-password protection |
+| `exiftool` | Inspection of document metadata |
+| PDF Reader/Editor | Review of PDF document behaviour |
 
-### 2.4 Limitations
+## Findings Summary
 
-- Testing was limited to the target domain only, per the rules of engagement; no social engineering or denial-of-service techniques were used.
-- The assessment focused on the path demonstrated by the three milestones (portal → file protection → metadata pivot) rather than a full infrastructure sweep.
-- Passwords for the three PDFs were recovered by targeted guessing of common weak passwords rather than full dictionary/brute-force attack, since each password proved to be a trivially common value.
-
----
-
-## 03. Findings and Proof of Exploitation
-
-### Finding 1 – Unrestricted Access to Multiple Patients' Confidential Reports via Patient Portal
-
-**Affected asset:** `medirozahospital.com/patient/portal.php` ("My Reports")  
-**Category:** Broken access control
-
-**Description:** The patient portal's "My Reports" page returned confidential pathology lab reports for **three different patients** (S. Dlamini, P. Reddy, E. Thompson) from a single portal session, with download links offered directly on the page. A patient portal should scope a user's session to that patient's own records only; here, reports belonging to unrelated patients were retrievable from the same page.
-
-**Proof of exploitation:**
-
-- Screenshot 1 (`01-patient-portal.png`): the "My Reports" page at `medirozahospital.com/patient/portal.php`, listing three downloadable, password-marked PDF reports for Dlamini (Lab Ref LR-2024-1187), Reddy (LR-2024-1192) and Thompson (LR-2024-1205).
-
-![Screenshot 1 – My Reports page listing 3 patients' PDF downloads](./screenshots/01-patient-portal.png)
-
-**Impact:** Any party who can reach this page can obtain pathology reports belonging to patients other than themselves, a direct breach of patient confidentiality.
-
----
-
-### Finding 2 – PDF Reports Readable Without a Password Despite Being Marked "Password Protected"
-
-**Affected asset:** The three downloaded PDF reports  
-**Category:** Cryptographic failure / security misconfiguration
-
-**Description:** Although the portal advertised the reports as password-protected ("PDF (encrypted)"), each PDF opened and displayed its full confidential content in a standard PDF viewer **without any password being entered**. This indicates the files were protected only by an owner/permissions password (restricting printing or editing) and not by a user/open password that would actually prevent viewing — the protection advertised to patients did not function as described.
-
-**Proof of exploitation:**
-
-- Screenshots 2–4 (`02-pdf-report-1.png`, `03-pdf-report-2.png`, `04-pdf-report-3.png`): each of the three PDFs (`patient_report_1.pdf`, `patient_report_2.pdf`, `patient_report_3.pdf`, each tab-labelled "SECURED") open and fully readable in a PDF editor, with no password prompt, showing full patient name, date of birth, referring doctor and lab results for Dlamini, Reddy and Thompson respectively.
-
-| Screenshot 2 (`patient_report_1.pdf`) | Screenshot 3 (`patient_report_2.pdf`) | Screenshot 4 (`patient_report_3.pdf`) |
+| # | Finding | Severity |
 |---|---|---|
-| ![Screenshot 2](./screenshots/02-pdf-report-1.png) | ![Screenshot 3](./screenshots/03-pdf-report-2.png) | ![Screenshot 4](./screenshots/04-pdf-report-3.png) |
+| 1 | Broken access control in the patient-report workflow | High |
+| 2 | PDF documents readable without expected viewing protection | High |
+| 3 | Weak document-protection password configuration | Medium |
+| 4 | Internal information exposed through document metadata | Medium |
+| 5 | Sensitive database backup exposed in the training scenario | Critical |
 
-**Impact:** The stated protection gave patients a false sense of confidentiality; the reports were in fact readable by anyone who obtained the file, with no password barrier at all.
+### Finding 1 – Broken Access Control
 
----
+**Description:** The training application allowed access to reports that should have been restricted to the authenticated patient's own records.
 
-### Finding 3 – Weak Owner Passwords on PDF Files, Trivially Recovered
+**Impact:** A user could potentially access another person's confidential records, resulting in a privacy breach.
 
-**Affected asset:** The three downloaded PDF reports  
-**Category:** Weak credential / cryptographic strength
+**Recommendations:**
+- Enforce server-side authorisation checks for every report request.
+- Ensure each authenticated user can access only records they are permitted to view.
+- Review access logs and test authorisation boundaries.
 
-**Description:** Although the files could be viewed without a password (Finding 2), each file still carried an owner password restricting operations such as editing. Testers used the Networkwalks Hash Extractor to pull the crackable password hash out of each PDF's encryption dictionary, then ran a password-cracking tool against those hashes (corroborated by direct `qpdf --password` guesses, below) to recover all three owner passwords in seconds, confirming poor password hygiene in how the files were protected at the point of creation.
+### Finding 2 – Insufficient PDF Viewing Protection
 
-**Proof of exploitation:**
+**Description:** Documents presented as protected could be opened and viewed without the expected password barrier.
 
-- Screenshot 5 (`05-qpdf-password-recovery.png`): `qpdf --password=... --decrypt` run against all three files from a Kali Linux terminal, recovering:
+**Impact:** Anyone obtaining a document could potentially read its contents despite the protection message shown by the application.
 
-| File | Recovered password |
-|---|---|
-| `patient_report_1.pdf` | `123456` |
-| `patient_report_2.pdf` | `password` |
-| `patient_report_3.pdf` | `!@#$%^&` |
+**Recommendations:**
+- Use genuine document-level access protection where appropriate.
+- Prefer authenticated downloads with server-side authorisation.
+- Verify document security settings before distributing reports.
 
-![Screenshot 5 – qpdf recovering the three owner passwords](./screenshots/05-qpdf-password-recovery.png)
+### Finding 3 – Weak Document-Protection Configuration
 
-- Screenshot 6 (`06-decrypted-files.png`): the resulting decrypted files (`report_1_open.pdf`, `report_2_open.pdf`, `report_3_open.pdf`) saved to disk.
+**Description:** The lab exercise demonstrated that the document-protection mechanism relied on weak password settings.
 
-![Screenshot 6 – decrypted files saved to disk](./screenshots/06-decrypted-files.png)
+**Impact:** Weak passwords can be guessed or recovered using common password-auditing techniques.
 
-- Screenshots 7–9 (`07-thompson-report.png`, `08-reddy-report.png`, `09-dlamini-report.png`): each decrypted file opened and confirmed to show the full pathology report for Thompson, Reddy and Dlamini respectively — Haemoglobin, White Cell Count, lipid profile and related results all legible.
+**Recommendations:**
+- Use strong, unique passwords.
+- Avoid common or predictable password patterns.
+- Apply appropriate document-protection mechanisms and test them before release.
 
-| Screenshot 7 (Thompson) | Screenshot 8 (Reddy) | Screenshot 9 (Dlamini) |
-|---|---|---|
-| ![Screenshot 7](./screenshots/07-thompson-report.png) | ![Screenshot 8](./screenshots/08-reddy-report.png) | ![Screenshot 9](./screenshots/09-dlamini-report.png) |
+### Finding 4 – Information Disclosure Through PDF Metadata
 
-**Impact:** All three of the hospital's top-level/owner passwords used exactly the kind of values (`123456`, `password`, a short special-character string) that any basic password-cracking attempt defeats in seconds, demonstrating no meaningful protection was actually in place.
+**Description:** A document contained internal metadata that should not have been included in a patient-facing file.
 
----
+**Impact:** Metadata can unintentionally reveal internal comments, staff information, software details, or operational clues.
 
-### Finding 4 – Embedded Document Metadata Discloses an Undeleted Database Backup Location
-
-**Affected asset:** `patient_report_3.pdf` (decrypted copy, `report_3_open.pdf`) and the backup it points to  
-**Category:** Sensitive information disclosure (metadata) → leads to Critical exposure
-
-**Description:** Metadata extraction on the three decrypted PDFs showed that two carried standard system-generated metadata (Author "Mediroza Diagnostics Lab", Creator "Mediroza CMS 1.4.2"), but the third (`report_3_open.pdf`, Thompson's report) carried an **Author field of "j.malik"** — matching the hospital's IT Systems Administrator, Jameel Malik — together with a **Comments field reading: "DB backup moved to /old before site migration, do not delete."** This internal note, left in the file by mistake, directly disclosed the existence and approximate location of a database backup that should never have reached a patient-facing document.
-
-**Proof of exploitation:**
-
-- Screenshot 10 (`10-report-1-metadata.png`): `exiftool report_1_open.pdf` showing Author "Mediroza Diagnostics Lab", Creator "Mediroza CMS 1.4.2", Subject "Full Blood Count".
-- Screenshot 11 (`11-report-2-metadata.png`): `exiftool report_2_open.pdf` showing the same standard authoring pattern, Subject "Lipid Profile".
-- Screenshot 12 (`12-report-3-metadata.png`): `exiftool report_3_open.pdf` showing **Author: j.malik** and **Comments: "DB backup moved to /old before site migration, do not delete."**
-
-| Screenshot 10 (`report_1_open.pdf`) | Screenshot 11 (`report_2_open.pdf`) | Screenshot 12 (`report_3_open.pdf` — the pivot) |
-|---|---|---|
-| ![Screenshot 10](./screenshots/10-report-1-metadata.png) | ![Screenshot 11](./screenshots/11-report-2-metadata.png) | ![Screenshot 12](./screenshots/12-report-3-metadata.png) |
-
-**Impact:** This single metadata leak was the pivot point of the entire engagement: it directly led testers to the exposed database backup documented in Finding 5.
-
----
-
-### Finding 5 – Critical Exposure of the Full HR and Shareholder Database Backup
-
-**Affected asset:** `mediroza_db_backup_2019.sql` (database `mediroza_hr`, hosted per the internal note in an `/old` directory)  
-**Category:** Sensitive data exposure / security misconfiguration
-
-**Description:** Following the metadata lead in Finding 4, testers retrieved the referenced backup file. It is a full SQL dump, generated by the Mediroza CMS 1.4.2 backup module on 2019-08-27, of the `mediroza_hr` database, containing two tables in plain text:
-
-- **`staff`** — 30 employee records: full name, job title, department, work email, phone number, **national ID number**, **monthly salary (ZAR)** and join date.
-- **`shareholders`** — 10 records covering the entire share register: shareholder name, percentage held, shares held and share class.
-
-The file itself carries a header warning that it "contains confidential staff and shareholder records," yet it was left reachable rather than deleted, exactly as the metadata comment in Finding 4 indicated.
-
-**Key verified facts:**
-
-- Backup date: 2019-08-27 02:14:03; database `mediroza_hr`, host `localhost`
-- 30 staff records including the Medical Director, CFO, HR Director and clinical/nursing staff, with salaries ranging from roughly R19,000 to R160,000/month
-- 10 shareholder records totalling 100% / 1,000,000 shares, including individual clinicians, an external holding company (Cedar Health Holdings) and a family trust
-- Three employee join dates (IDs 27, 28, 30) post-date the backup's own generation timestamp, suggesting the file was modified, or the backup process is unreliable, after the original backup date
-
-**Impact:** Full compromise of confidentiality for the hospital's entire workforce and ownership structure in one file — identity-theft-grade personal data (national IDs), confidential remuneration data, and the complete shareholder register, all in plain text with no encryption.
-
----
-
-## 04. Risk Rating
-
-Ratings reflect likelihood and impact in the context of a healthcare provider holding regulated personal and health information.
-
-| # | Finding | Rating | Justification |
-|---|---|---|---|
-| 1 | Broken access control on patient portal (multiple patients' reports exposed) | **High** | Direct, repeatable exposure of patient health data to unauthorised viewers; no special skill required. |
-| 2 | PDF reports readable with no password despite being marked encrypted | **High** | The advertised protection was entirely absent for viewing; any recipient of the file reads full patient health data. |
-| 3 | Weak, trivially-cracked owner passwords on PDFs | **Medium** | Compounds Finding 2: even the nominal protection layer used dictionary-grade passwords crackable in seconds. |
-| 4 | Sensitive internal comment embedded in patient-facing PDF metadata | **Medium** | Low effort to find once suspected, but was the direct pivot to a Critical-impact exposure (Finding 5). |
-| 5 | Full HR and shareholder database backup exposed in plain text | **Critical** | Single file discloses national IDs, salaries and the entire ownership structure for every staff member and shareholder; no encryption or access control protected it. |
-
-### Regulatory Considerations
-
-Because the exposed data includes national ID numbers, salaries and patient health information and identifies individuals, this is very likely relevant under South Africa's **Protection of Personal Information Act (POPIA)** — in particular the duty to secure personal information with appropriate technical and organisational measures (Section 19) and to notify the Information Regulator and affected data subjects of a security compromise (Section 22). The client should obtain legal advice on notification obligations.
-
----
-
-## 05. Recommendations and Remediation
-
-### Finding 1 – Patient Portal Access Control
-
-1. Audit the portal's session/authorisation logic so a logged-in patient can only retrieve their own records.
-2. Add server-side authorisation checks on every report-download endpoint, not reliance on obscure or guessable identifiers.
-3. Review access logs to determine who else retrieved these three reports.
-
-### Finding 2 & 3 – PDF Protection
-
-1. Reissue patient reports using a genuine open/user password (not merely an owner/permissions password), or move to an authenticated-download model with no standalone encrypted file at all.
-2. Generate strong, unique, randomly-generated passwords per report and deliver them through a secure channel (e.g., SMS/portal, not guessable defaults).
-3. Ban common weak passwords (`123456`, `password`, simple symbol strings) in any system generating protected documents.
-
-### Finding 4 – Metadata Hygiene
-
-1. Strip author, comment and custom metadata fields from all patient-facing documents before release; configure the CMS/reporting module to not carry internal notes into generated PDFs.
-2. Review other previously issued PDFs for similar leftover internal metadata.
-3. Train IT/operations staff not to leave infrastructure notes in content destined for patients.
+**Recommendations:**
+- Remove unnecessary metadata before distributing documents.
+- Review document-generation workflows and templates.
+- Check previously generated documents for unintended metadata.
 
 ### Finding 5 – Exposed Database Backup
 
-1. **Immediate:** remove the backup from the `/old` location (or wherever it is ultimately found to reside) and confirm it is not reachable by any external party; review logs for prior access.
-2. Treat the data as potentially compromised until logs prove otherwise; engage the privacy officer and legal counsel on POPIA notification.
-3. Encrypt all backups at rest, store them outside any web-accessible path, and apply role-based access control.
-4. Define and enforce a backup retention and secure-deletion policy; this 2019 backup should have been deleted, not relocated.
-5. Investigate the date anomalies in the `staff` table (three join dates post-dating the backup) to confirm whether the file was altered after creation.
+**Description:** The training scenario included a database backup that was accessible from an inappropriate location and contained confidential organisational information.
 
-### Remediation Roadmap
+**Impact:** An exposed backup can disclose personal, financial, and business information, creating a critical confidentiality risk.
 
-| Priority | Action | Target |
+**Recommendations:**
+- Store backups outside publicly accessible web directories.
+- Restrict backup access using least-privilege permissions.
+- Encrypt backups at rest and in transit.
+- Apply retention and secure-deletion policies.
+- Review access logs and investigate possible unauthorised access.
+
+## Risk Rating
+
+| Severity | Number of Findings |
+|---|---:|
+| Critical | 1 |
+| High | 2 |
+| Medium | 2 |
+| Low | 0 |
+
+These ratings reflect the impact and likelihood represented in the controlled training scenario.
+
+## Remediation Roadmap
+
+| Priority | Recommended Action | Suggested Target |
 |---|---|---|
-| 1 | Remove exposed backup; review access logs | 24–48 hrs |
-| 2 | Legal/privacy assessment and POPIA notification decision | 72 hrs |
-| 3 | Fix portal access control; reissue PDFs with real open passwords | 30 days |
-| 4 | Strip metadata from document generation pipeline | 30 days |
-| 5 | Backup encryption, storage relocation and retention policy | 30–60 days |
-| 6 | Retest to confirm remediation | After fixes |
+| 1 | Restrict access to sensitive backups and review access logs | Immediate |
+| 2 | Review privacy and incident-response obligations | As soon as possible |
+| 3 | Fix patient-record authorisation and document access controls | 30 Days |
+| 4 | Improve PDF protection and metadata handling | 30 Days |
+| 5 | Implement backup encryption, access restrictions, and retention controls | 30–60 Days |
+| 6 | Perform a follow-up assessment to validate fixes | After remediation |
 
----
+## Evidence Screenshots
 
-## Appendix A – Evidence Index
+The following screenshots demonstrate the assessment workflow. Only sanitised screenshots should be uploaded. Patient names, medical information, dates of birth, national ID numbers, phone numbers, email addresses, salaries, credentials, internal hostnames, sensitive URLs, and other identifying information must be removed or irreversibly redacted.
 
-| # | File | Description |
+Store the sanitised screenshots in the repository's `images/` folder using these filenames:
+
+| # | Filename | Description |
 |---|---|---|
-| 1 | `01-patient-portal.png` | Patient portal "My Reports" page listing 3 encrypted PDF downloads |
-| 2 | `02-pdf-report-1.png` | `patient_report_1.pdf` open, full content visible with no password entered |
-| 3 | `03-pdf-report-2.png` | `patient_report_2.pdf` open, full content visible with no password entered |
-| 4 | `04-pdf-report-3.png` | `patient_report_3.pdf` open, full content visible with no password entered |
-| 5 | `05-qpdf-password-recovery.png` | `qpdf` recovering owner passwords for all three PDFs |
-| 6 | `06-decrypted-files.png` | Decrypted output files (`report_1/2/3_open.pdf`) saved |
-| 7 | `07-thompson-report.png` | Decrypted `report_3_open.pdf` content (Thompson) |
-| 8 | `08-reddy-report.png` | Decrypted `report_2_open.pdf` content (Reddy) |
-| 9 | `09-dlamini-report.png` | Decrypted `report_1_open.pdf` content (Dlamini) |
-| 10 | `10-report-1-metadata.png` | `exiftool` metadata for `report_1_open.pdf` |
-| 11 | `11-report-2-metadata.png` | `exiftool` metadata for `report_2_open.pdf` |
-| 12 | `12-report-3-metadata.png` | `exiftool` metadata for `report_3_open.pdf` — reveals the `/old` backup comment |
+| 1 | `01-patient-portal.png` | Patient portal access-control evidence |
+| 2 | `02-pdf-report-1.png` | PDF protection assessment – sample 1 |
+| 3 | `03-pdf-report-2.png` | PDF protection assessment – sample 2 |
+| 4 | `04-pdf-report-3.png` | PDF protection assessment – sample 3 |
+| 5 | `05-qpdf-password-recovery.png` | PDF password-auditing exercise |
+| 6 | `06-decrypted-files.png` | Lab output-file evidence |
+| 7 | `07-thompson-report.png` | Sanitised sample document view |
+| 8 | `08-reddy-report.png` | Sanitised sample document view |
+| 9 | `09-dlamini-report.png` | Sanitised sample document view |
+| 10 | `10-report-1-metadata.png` | Sanitised metadata inspection – sample 1 |
+| 11 | `11-report-2-metadata.png` | Sanitised metadata inspection – sample 2 |
+| 12 | `12-report-3-metadata.png` | Sanitised metadata inspection – sample 3 |
 
-> **Note:** Personal data (full national IDs, salaries, patient details) should be redacted from any copy of this report shared outside the authorised recipient list, and screenshots/evidence files should **not** be committed to a public repository.
+### Evidence Gallery
 
-## Appendix B – Document Control
+![Patient portal access-control evidence](./images/01-patient-portal.png)
 
-| Version | Author | Change |
-|---|---|---|
-| 1.0 | Networkwalks trainee | Initial draft based on engagement evidence |
+![PDF protection assessment – sample 1](./images/02-pdf-report-1.png)
 
----
+![PDF protection assessment – sample 2](./images/03-pdf-report-2.png)
 
-<sub>This project was conducted in a controlled environment for educational purposes only. The target was authorised for security testing by Networkwalks. These techniques must never be applied to any system without explicit written permission from the owner.</sub>
+![PDF protection assessment – sample 3](./images/04-pdf-report-3.png)
+
+![PDF password-auditing exercise](./images/05-qpdf-password-recovery.png)
+
+![Lab output-file evidence](./images/06-decrypted-files.png)
+
+![Sanitised sample document – Thompson](./images/07-thompson-report.png)
+
+![Sanitised sample document – Reddy](./images/08-reddy-report.png)
+
+![Sanitised sample document – Dlamini](./images/09-dlamini-report.png)
+
+![Sanitised metadata inspection – sample 1](./images/10-report-1-metadata.png)
+
+![Sanitised metadata inspection – sample 2](./images/11-report-2-metadata.png)
+
+![Sanitised metadata inspection – sample 3](./images/12-report-3-metadata.png)
+
+## Public Repository Safety Checklist
+
+Before making this repository public, confirm that:
+
+- [ ] All screenshots have been reviewed and sensitive information has been irreversibly redacted.
+- [ ] No real patient records, names, national IDs, medical details, salaries, or shareholder information are included.
+- [ ] No passwords, password hashes, tokens, cookies, or other credentials are included.
+- [ ] No real target URLs, internal paths, backup locations, or sensitive infrastructure details are exposed.
+- [ ] Original unredacted reports, PDFs, database dumps, and backup files have not been committed.
+- [ ] The GitHub repository contains only material approved for public release.
+
+> **Important:** Redacting this README does not automatically sanitise screenshots or remove sensitive files already committed to Git history. Review the entire repository and its commit history before sharing it publicly.
+
+## Disclaimer
+
+This repository is an educational summary of a controlled penetration-testing exercise. It does not grant permission to test any real system. Always obtain explicit written authorisation and follow the agreed scope before conducting security testing.
