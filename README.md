@@ -146,52 +146,11 @@ These ratings reflect the impact and likelihood represented in the controlled tr
 | 5 | Implement backup encryption, access restrictions, and retention controls | 30–60 Days |
 | 6 | Perform a follow-up assessment to validate fixes | After remediation |
 
-## Evidence Screenshots
-
-The following screenshots demonstrate the assessment workflow. Only sanitised screenshots should be uploaded. Patient names, medical information, dates of birth, national ID numbers, phone numbers, email addresses, salaries, credentials, internal hostnames, sensitive URLs, and other identifying information must be removed or irreversibly redacted.
-
-Store the sanitised screenshots in the repository's `images/` folder using these filenames:
-
-| # | Filename | Description |
-|---|---|---|
-| 1 | `01-patient-portal.png` | Patient portal access-control evidence |
-| 2 | `02-pdf-report-1.png` | PDF protection assessment – sample 1 |
-| 3 | `03-pdf-report-2.png` | PDF protection assessment – sample 2 |
-| 4 | `04-pdf-report-3.png` | PDF protection assessment – sample 3 |
-| 5 | `05-qpdf-password-recovery.png` | PDF password-auditing exercise |
-| 6 | `06-decrypted-files.png` | Lab output-file evidence |
-| 7 | `07-thompson-report.png` | Sanitised sample document view |
-| 8 | `08-reddy-report.png` | Sanitised sample document view |
-| 9 | `09-dlamini-report.png` | Sanitised sample document view |
-| 10 | `10-report-1-metadata.png` | Sanitised metadata inspection – sample 1 |
-| 11 | `11-report-2-metadata.png` | Sanitised metadata inspection – sample 2 |
-| 12 | `12-report-3-metadata.png` | Sanitised metadata inspection – sample 3 |
-
 ### Evidence Gallery
 
 ![Patient portal access-control evidence](./images/01-patient-portal.png)
 
-![PDF protection assessment – sample 1](./images/02-pdf-report-1.png)
-
-![PDF protection assessment – sample 2](./images/03-pdf-report-2.png)
-
-![PDF protection assessment – sample 3](./images/04-pdf-report-3.png)
-
-![PDF password-auditing exercise](./images/05-qpdf-password-recovery.png)
-
 ![Lab output-file evidence](./images/06-decrypted-files.png)
-
-![Sanitised sample document – Thompson](./images/07-thompson-report.png)
-
-![Sanitised sample document – Reddy](./images/08-reddy-report.png)
-
-![Sanitised sample document – Dlamini](./images/09-dlamini-report.png)
-
-![Sanitised metadata inspection – sample 1](./images/10-report-1-metadata.png)
-
-![Sanitised metadata inspection – sample 2](./images/11-report-2-metadata.png)
-
-![Sanitised metadata inspection – sample 3](./images/12-report-3-metadata.png)
 
 ## Public Repository Safety Checklist
 
